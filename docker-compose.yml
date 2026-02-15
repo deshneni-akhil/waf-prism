@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: prism
+      POSTGRES_PASSWORD: prism
+      POSTGRES_DB: prism
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prism"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: proxy
+    ports:
+      - "8443:8443"
+      - "8090:8090"
+      - "50051:50051"
+    environment:
+      DATABASE_URL: postgres://prism:prism@postgres:5432/prism?sslmode=disable
+      BACKEND_URL: http://backend:8081
+      TLS_CERT: /certs/cert.pem
+      TLS_KEY: /certs/key.pem
+      GRPC_PORT: "50051"
+      HTTP_PORT: "8090"
+      HTTPS_PORT: "8443"
+    volumes:
+      - ./certs:/certs:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgres://prism:prism@postgres:5432/prism?sslmode=disable
+      GRPC_ANALYTICS_ADDR: proxy:50051
+      HTTP_PORT: "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      proxy:
+        condition: service_started
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: backend
+    ports:
+      - "8081:8081"
+
+  dashboard:
+    build:
+      context: ./dashboard
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+volumes:
+  pgdata:

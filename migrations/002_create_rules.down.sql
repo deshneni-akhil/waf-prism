@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS waf_rules;
+DROP TYPE IF EXISTS rule_action;
+DROP TYPE IF EXISTS rule_type;

@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: waf-proxy
+    static_configs:
+      - targets: ['proxy:8090']
+
+  - job_name: api-server
+    static_configs:
+      - targets: ['api:8080']
